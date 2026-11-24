@@ -1,0 +1,9 @@
+dist/
+dist-preview/
+*.log
+*.exe
+*.lnk
+rsrc_windows_amd64.syso
+build/literay.ico
+config.json
+usage.json

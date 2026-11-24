@@ -1,0 +1,73 @@
+// LiteRay: a small Windows TUN client for sing-box share links with
+// per-app bypass, with a Material You (Material 3) interface.
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"runtime/debug"
+
+	"gioui.org/app"
+	"golang.org/x/sys/windows"
+
+	"literay/internal/core"
+	"literay/internal/store"
+	"literay/internal/winutil"
+)
+
+func msgBox(text string) {
+	windows.MessageBox(0, u16(text), u16("LiteRay"), 0x40) // MB_ICONINFORMATION
+}
+
+func main() {
+	// Trade a little CPU for a smaller heap; this is a long-running tray app.
+	debug.SetGCPercent(50)
+
+	// LITERAY_SCREEN is the UI-preview switch; previews may run next to the real app.
+	if !winutil.SingleInstance() && os.Getenv("LITERAY_SCREEN") == "" {
+		msgBox("LiteRay is already running. Look for its icon in the system tray.")
+		return
+	}
+	autostart, logFile := false, false
+	for _, arg := range os.Args[1:] {
+		switch arg {
+		case "--autostart":
+			autostart = true
+		case "--log-file":
+			logFile = true
+		}
+	}
+	dir := store.Dir()
+	st, err := store.Open(filepath.Join(dir, "config.json"))
+	if err != nil {
+		msgBox("Can't read config.json:\n" + err.Error())
+		return
+	}
+	a := newApp(st, dir)
+	if logFile {
+		a.logFile, _ = os.Create(filepath.Join(dir, "literay.log"))
+	}
+	a.tray = NewTray(a.openWindow, a.trayMenu)
+	a.refreshTray()
+	core.SetLogger(a.appendLog)
+	go a.speedLoop()
+	go func() {
+		if winutil.WaitQuitSignal() {
+			a.exit()
+		}
+	}()
+
+	cfg := st.Get()
+	if cfg.UpdateSubsOnStart && len(cfg.Subs) > 0 {
+		a.updateSubs()
+	}
+	if cfg.AutoConnect && cfg.Active != "" {
+		a.connect(cfg.Active)
+	}
+	if autostart {
+		winutil.TrimMemory()
+	} else {
+		a.openWindow()
+	}
+	app.Main()
+}
