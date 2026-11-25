@@ -33,6 +33,7 @@ type App struct {
 	activeID string
 	busy     string // non-empty while connecting/disconnecting
 	latency  map[string]string
+	speed    map[string]string
 	testing  bool
 	subsBusy bool
 
@@ -51,7 +52,7 @@ type App struct {
 }
 
 func newApp(st *store.Store, dataDir string) *App {
-	a := &App{st: st, dataDir: dataDir, latency: map[string]string{}}
+	a := &App{st: st, dataDir: dataDir, latency: map[string]string{}, speed: map[string]string{}}
 	a.usage = usage.Open(filepath.Join(dataDir, "usage.json"))
 	a.syncUsage()
 	return a
@@ -552,6 +553,7 @@ func (a *App) editServer(id, name, raw string) error {
 	}
 	a.mu.Lock()
 	delete(a.latency, id)
+	delete(a.speed, id)
 	a.mu.Unlock()
 	a.refreshTray()
 	a.changed()
@@ -645,6 +647,53 @@ func (a *App) testServers(ids []string) {
 		}
 		a.changed()
 	}()
+}
+
+// speedTest measures download speed through one server; result goes in its badge.
+func (a *App) speedTest(id string) {
+	cfg := a.st.Get()
+	var srv link.Server
+	found := false
+	for _, e := range cfg.Servers {
+		if e.ID == id {
+			s, err := link.Parse(e.Link)
+			srv, found = s, err == nil
+		}
+	}
+	if !found {
+		return
+	}
+	a.mu.Lock()
+	if a.testing {
+		a.mu.Unlock()
+		return
+	}
+	a.testing = true
+	a.speed[id] = "…"
+	inst := a.inst
+	a.mu.Unlock()
+	a.changed()
+	go func() {
+		mbps, err := core.SpeedTest(cfg, srv, inst)
+		a.mu.Lock()
+		a.testing = false
+		if err != nil {
+			a.speed[id] = "speed failed"
+		} else {
+			a.speed[id] = fmt.Sprintf("%.1f Mbps", mbps)
+		}
+		a.mu.Unlock()
+		if err != nil {
+			a.appendLog("ERROR speed test: " + err.Error())
+		}
+		a.changed()
+	}()
+}
+
+func (a *App) speedOf(id string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.speed[id]
 }
 
 // ---------- subscriptions ----------

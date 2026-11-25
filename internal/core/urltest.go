@@ -81,6 +81,53 @@ func URLTest(cfg store.Config, servers []link.Server, active *Instance, onResult
 	return nil
 }
 
+const speedURL = "https://speed.cloudflare.com/__down?bytes=25000000" // Cloudflare 403s above 25 MB
+
+// SpeedTest downloads through server for up to 10s and returns Mbit/s.
+func SpeedTest(cfg store.Config, server link.Server, active *Instance) (float64, error) {
+	conf, err := BuildTest(cfg, []link.Server{server}, active.DefaultInterface())
+	if err != nil {
+		return 0, err
+	}
+	inst, err := Start(conf)
+	if err != nil {
+		return 0, err
+	}
+	defer inst.Close()
+	ob, ok := inst.Box.Outbound().Outbound("t0")
+	if !ok {
+		return 0, &httpError{"outbound not created"}
+	}
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			return ob.DialContext(ctx, network, M.ParseSocksaddr(addr))
+		},
+		DisableKeepAlives: true,
+	}
+	defer tr.CloseIdleConnections()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", speedURL, nil)
+	resp, err := (&http.Client{Transport: tr}).Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return 0, &httpError{resp.Status}
+	}
+	// Time only the body so handshake latency doesn't drag the number down.
+	start := time.Now()
+	stop := time.AfterFunc(10*time.Second, cancel)
+	defer stop.Stop()
+	n, _ := io.Copy(io.Discard, resp.Body) // ends on EOF or the 10s cut-off
+	sec := time.Since(start).Seconds()
+	if n == 0 || sec <= 0 {
+		return 0, &httpError{"no data"}
+	}
+	return float64(n) * 8 / sec / 1e6, nil
+}
+
 // DownloadEgyptRules fetches the geoip-eg rule-set into dataDir.
 func DownloadEgyptRules(dataDir string) error {
 	const u = "https://raw.githubusercontent.com/SagerNet/sing-geoip/rule-set/geoip-eg.srs"

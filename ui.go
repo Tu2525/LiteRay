@@ -63,7 +63,7 @@ type UI struct {
 	pasteCl, testCl, subsCl, statusCl widget.Clickable
 	srvList                           widget.List
 	rowCl                             map[string]*widget.Clickable
-	actCl                             [8]widget.Clickable
+	actCl                             [9]widget.Clickable
 	selID                             string    // selection the chips last animated for
 	selT                              time.Time // when it changed
 
@@ -465,6 +465,7 @@ func (u *UI) serversPage(gtx C) D {
 	acts := []func(){
 		func() { a.connect(sel) },
 		func() { a.testServers([]string{sel}) },
+		func() { a.speedTest(sel) },
 		func() { a.openEditor(sel) },
 		func() {
 			for _, e := range cfg.Servers {
@@ -696,6 +697,19 @@ func (u *UI) serverRow(gtx C, e store.ServerEntry, selected bool, st connState) 
 									})
 								}),
 								layout.Rigid(func(gtx C) D {
+									sp := u.a.speedOf(e.ID)
+									if sp == "" {
+										return D{}
+									}
+									bg, fg := m.s.SurfaceContainerHighest, m.s.OnSurfaceVariant
+									if strings.HasSuffix(sp, "Mbps") {
+										bg, fg = withAlpha(m.s.Good, 0.16), m.s.Good
+									} else if sp != "…" {
+										bg, fg = m.s.ErrorContainer, m.s.OnErrorContainer
+									}
+									return layout.Inset{Right: 8}.Layout(gtx, func(gtx C) D { return m.badge(gtx, sp, bg, fg) })
+								}),
+								layout.Rigid(func(gtx C) D {
 									lat := u.a.latencyOf(e.ID)
 									if lat == "" {
 										return D{}
@@ -720,8 +734,8 @@ func (u *UI) serverRow(gtx C, e store.ServerEntry, selected bool, st connState) 
 				if !selected {
 					return D{}
 				}
-				labels := []string{"Connect", "Test", "Edit", "Rename", "Copy link", "Details", "Usage", "Delete"}
-				ics := []*widget.Icon{icPower, icSpeed, icEdit, icTitle, icCopy, icInfo, icUsage, icDelete}
+				labels := []string{"Connect", "Test", "Speed", "Edit", "Rename", "Copy link", "Details", "Usage", "Delete"}
+				ics := []*widget.Icon{icPower, icSpeed, icDown, icEdit, icTitle, icCopy, icInfo, icUsage, icDelete}
 				if active {
 					labels[0] = "Reconnect"
 				}
