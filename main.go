@@ -15,6 +15,9 @@ import (
 	"literay/internal/winutil"
 )
 
+// version is this build's release; bump it with each GitHub release tag.
+var version = "1.1.0"
+
 func msgBox(text string) {
 	windows.MessageBox(0, u16(text), u16("LiteRay"), 0x40) // MB_ICONINFORMATION
 }
@@ -51,6 +54,7 @@ func main() {
 	a.refreshTray()
 	core.SetLogger(a.appendLog)
 	go a.speedLoop()
+	go a.checkUpdate(false)
 	go func() {
 		if winutil.WaitQuitSignal() {
 			a.exit()

@@ -42,6 +42,7 @@ const (
 	dlgPickApps
 	dlgUsage
 	dlgResetUsage
+	dlgAddSite
 )
 
 // UI is one open window. It is thrown away when the window closes.
@@ -55,7 +56,7 @@ type UI struct {
 
 	tab     int
 	tabT    time.Time // when the page last changed, for its enter animation
-	railCl  [4]widget.Clickable
+	railCl  [5]widget.Clickable
 	fabCl   widget.Clickable
 	scrimCl widget.Clickable
 
@@ -74,6 +75,11 @@ type UI struct {
 	appSw, appDel     []widget.Clickable
 	appMatch          []widget.Clickable
 
+	// websites
+	addSiteCl widget.Clickable
+	siteList  widget.List
+	siteDel   []widget.Clickable
+
 	// settings
 	setList                        widget.List
 	themeCl                        [3]widget.Clickable
@@ -82,6 +88,7 @@ type UI struct {
 	egyptCl, autoCl, connCl, subCl widget.Clickable
 	remoteEd, directEd             widget.Editor
 	dnsSaveCl                      widget.Clickable
+	updCl                          widget.Clickable
 
 	// log
 	logList  widget.List
@@ -119,6 +126,7 @@ func newUI(a *App) *UI {
 	u.w = new(app.Window)
 	u.srvList.Axis = layout.Vertical
 	u.appList.Axis = layout.Vertical
+	u.siteList.Axis = layout.Vertical
 	u.setList.Axis = layout.Vertical
 	u.logList.Axis = layout.Vertical
 	u.logList.ScrollToEnd = true
@@ -141,10 +149,12 @@ func (u *UI) debugScreen(s string) {
 	switch s {
 	case "apps":
 		u.tab = 1
-	case "settings":
+	case "sites":
 		u.tab = 2
-	case "log":
+	case "settings":
 		u.tab = 3
+	case "log":
+		u.tab = 4
 	case "subs":
 		u.open(dlgSubs, "")
 	case "usage":
@@ -302,8 +312,10 @@ func (u *UI) frame(gtx C) {
 						case 1:
 							return u.appsPage(gtx)
 						case 2:
-							return u.settingsPage(gtx)
+							return u.sitesPage(gtx)
 						case 3:
+							return u.settingsPage(gtx)
+						case 4:
 							return u.logPage(gtx)
 						}
 						return u.serversPage(gtx)
@@ -396,7 +408,7 @@ func (u *UI) rail(gtx C) D {
 	items := []struct {
 		ic    *widget.Icon
 		label string
-	}{{icServers, "Servers"}, {icApps, "Apps"}, {icSettings, "Settings"}, {icLog, "Log"}}
+	}{{icServers, "Servers"}, {icApps, "Apps"}, {icSites, "Websites"}, {icSettings, "Settings"}, {icLog, "Log"}}
 	children := []layout.FlexChild{
 		vgap(20),
 		layout.Rigid(func(gtx C) D {
@@ -902,6 +914,93 @@ func (u *UI) exeImage(gtx C, path string, sz unit.Dp) D {
 	return img(gtx, *im, sz)
 }
 
+// ---------- websites ----------
+
+func (u *UI) sitesPage(gtx C) D {
+	m := &u.m
+	a := u.a
+	sites := a.st.Get().BypassSites
+	if u.addSiteCl.Clicked(gtx) {
+		u.ed1.SetText("")
+		u.open(dlgAddSite, "")
+	}
+	if len(u.siteDel) < len(sites) {
+		u.siteDel = make([]widget.Clickable, len(sites)+8)
+	}
+	for i := range sites {
+		if u.siteDel[i].Clicked(gtx) {
+			a.removeSite(i)
+			return D{}
+		}
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return u.pageHeader(gtx, "Websites",
+				layout.Rigid(func(gtx C) D { return m.button(gtx, &u.addSiteCl, btnTonal, icAdd, "Add website") }),
+			)
+		}),
+		layout.Rigid(func(gtx C) D {
+			return m.body(gtx, "These websites and their subdomains always connect directly, skipping the proxy, whatever the app. Changes apply right away.", m.s.OnSurfaceVariant)
+		}),
+		vgap(16),
+		layout.Flexed(1, func(gtx C) D {
+			if len(sites) == 0 {
+				return layout.Center.Layout(gtx, func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return icon(gtx, icSites, 48, m.s.OnSurfaceVariant) }),
+						vgap(12),
+						layout.Rigid(func(gtx C) D { return m.titleMedium(gtx, "No websites added", m.s.OnSurface) }),
+						vgap(4),
+						layout.Rigid(func(gtx C) D { return m.body(gtx, "Add a website like example.com to skip the proxy for it.", m.s.OnSurfaceVariant) }),
+					)
+				})
+			}
+			return m.list(gtx, &u.siteList, len(sites), func(gtx C, i int) D {
+				site := sites[i]
+				return layout.Inset{Bottom: 6, Right: 10}.Layout(gtx, func(gtx C) D {
+					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					return card(gtx, m.s.SurfaceContainerLow, 16, 12, func(gtx C) D {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							hgap(4),
+							layout.Rigid(func(gtx C) D { return u.siteImage(gtx, site, 32) }),
+							hgap(16),
+							layout.Flexed(1, func(gtx C) D {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx C) D { return m.bodyLarge(gtx, site, m.s.OnSurface) }),
+									layout.Rigid(func(gtx C) D { return m.body1(gtx, "Subdomains included", m.s.OnSurfaceVariant) }),
+								)
+							}),
+							hgap(8),
+							layout.Rigid(func(gtx C) D { return m.iconButton(gtx, &u.siteDel[i], icDelete, m.s.OnSurfaceVariant) }),
+						)
+					})
+				})
+			})
+		}),
+	)
+}
+
+// siteImage draws a website's own icon, or a globe while it loads or if it has none.
+func (u *UI) siteImage(gtx C, domain string, sz unit.Dp) D {
+	key := "site:" + domain
+	u.imgMu.Lock()
+	im, ok := u.imgCache[key]
+	u.imgMu.Unlock()
+	if !ok {
+		if src := u.a.siteIcon(domain, u.w.Invalidate); src != nil {
+			op := paint.NewImageOp(src)
+			im = &op
+			u.imgMu.Lock()
+			u.imgCache[key] = im
+			u.imgMu.Unlock()
+		}
+	}
+	if im == nil {
+		return icon(gtx, icSites, sz, u.m.s.OnSurfaceVariant)
+	}
+	return img(gtx, *im, sz)
+}
+
 // ---------- settings ----------
 
 func (u *UI) settingsPage(gtx C) D {
@@ -929,6 +1028,14 @@ func (u *UI) settingsPage(gtx C) D {
 	}
 	if u.dnsSaveCl.Clicked(gtx) {
 		a.setDNS(u.remoteEd.Text(), u.directEd.Text())
+	}
+	newTag, newPage, checking := a.updateInfo()
+	if u.updCl.Clicked(gtx) {
+		if newPage != "" {
+			openURL(newPage)
+		} else if !checking {
+			go a.checkUpdate(true)
+		}
 	}
 
 	section := func(title string) layout.Widget {
@@ -1047,6 +1154,16 @@ func (u *UI) settingsPage(gtx C) D {
 				a.setOption(func(c *store.Config) { c.UpdateSubsOnStart = on }, false)
 			}),
 		),
+		section("About"),
+		group(
+			row("LiteRay "+version, updateSub(newTag, checking), func(gtx C) D {
+				label := "Check for updates"
+				if newTag != "" {
+					label = "Download " + newTag
+				}
+				return m.button(gtx, &u.updCl, btnTonal, nil, label)
+			}),
+		),
 		func(gtx C) D {
 			return layout.Inset{Top: 16, Bottom: 8, Left: 4}.Layout(gtx, func(gtx C) D {
 				return m.text(gtx, "LiteRay · sing-box 1.14.4", 12, font.Normal, m.s.OnSurfaceVariant, 1)
@@ -1145,6 +1262,16 @@ func (u *UI) logPage(gtx C) D {
 			})
 		}),
 	)
+}
+
+func updateSub(newTag string, checking bool) string {
+	switch {
+	case checking:
+		return "Checking GitHub…"
+	case newTag != "":
+		return newTag + " is available on GitHub"
+	}
+	return "Checks GitHub for new releases at startup"
 }
 
 // ---------- dialogs ----------
@@ -1367,6 +1494,23 @@ func (u *UI) dialog(gtx C) {
 				layout.Rigid(func(gtx C) D { return m.textField(gtx, &u.ed1, "Subscription URL", "https://…") }),
 				vgap(12),
 				layout.Rigid(func(gtx C) D { return m.textField(gtx, &u.ed2, "Name", "Subscription") }),
+			)
+		}, cancel(), hgap(8), layout.Rigid(func(gtx C) D { return m.button(gtx, &u.okCl, btnText, nil, "Add") }))
+
+	case dlgAddSite:
+		if u.okCl.Clicked(gtx) || submitted(gtx, &u.ed1) {
+			a.addSites(u.ed1.Text())
+			u.close()
+			return
+		}
+		u.focusOnce(gtx, &u.ed1)
+		m.dialog(gtx, "Add website", false, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return m.textField(gtx, &u.ed1, "Website", "example.com") }),
+				vgap(8),
+				layout.Rigid(func(gtx C) D {
+					return m.body(gtx, "Paste a link or a domain. Separate several with commas.", m.s.OnSurfaceVariant)
+				}),
 			)
 		}, cancel(), hgap(8), layout.Rigid(func(gtx C) D { return m.button(gtx, &u.okCl, btnText, nil, "Add") }))
 

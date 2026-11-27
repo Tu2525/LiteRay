@@ -70,6 +70,7 @@ var (
 	icPower    = mustIcon(icons.ActionPowerSettingsNew)
 	icServers  = mustIcon(icons.ActionDNS)
 	icApps     = mustIcon(icons.NavigationApps)
+	icSites    = mustIcon(icons.ActionLanguage)
 	icSettings = mustIcon(icons.ActionSettings)
 	icLog      = mustIcon(icons.ActionSubject)
 	icPaste    = mustIcon(icons.ContentContentPaste)

@@ -77,6 +77,11 @@ func init() {
 
 func u16(s string) *uint16 { p, _ := windows.UTF16PtrFromString(s); return p }
 
+// openURL opens a link in the default browser.
+func openURL(url string) {
+	windows.ShellExecute(0, u16("open"), u16(url), nil, nil, windows.SW_SHOWNORMAL)
+}
+
 // ---------- theme bits ----------
 
 // setMenuMode makes Win32 popup menus (the tray menu) follow the theme.

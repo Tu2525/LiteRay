@@ -111,6 +111,14 @@ func Build(cfg store.Config, srv link.Server, dataDir string) (map[string]any, e
 		)
 	}
 
+	var dnsRules []any
+	if len(cfg.BypassSites) > 0 {
+		// Before the app rules, so a proxy-only app still reaches these sites directly.
+		rules = append(rules, map[string]any{"domain_suffix": cfg.BypassSites, "outbound": "direct"})
+		// Resolve them locally too, so CDNs hand out addresses near the user.
+		dnsRules = append(dnsRules, map[string]any{"domain_suffix": cfg.BypassSites, "action": "route", "server": "direct-dns"})
+	}
+
 	appOutbound, final := "direct", "proxy"
 	if cfg.Mode == store.ModeProxyOnly {
 		appOutbound, final = "proxy", "direct"
@@ -141,13 +149,18 @@ func Build(cfg store.Config, srv link.Server, dataDir string) (map[string]any, e
 		route["rule_set"] = ruleSets
 	}
 
+	dns := map[string]any{
+		"servers":  []any{remote, direct},
+		"final":    "remote",
+		"strategy": "ipv4_only",
+	}
+	if len(dnsRules) > 0 {
+		dns["rules"] = dnsRules
+	}
+
 	return map[string]any{
 		"log": map[string]any{"level": "warn", "timestamp": true},
-		"dns": map[string]any{
-			"servers":  []any{remote, direct},
-			"final":    "remote",
-			"strategy": "ipv4_only",
-		},
+		"dns": dns,
 		"inbounds": []any{map[string]any{
 			"type":           "tun",
 			"tag":            "tun-in",
@@ -196,4 +209,26 @@ func BuildTest(cfg store.Config, servers []link.Server, bindInterface string) (m
 		"outbounds": obs,
 		"route":     route,
 	}, nil
+}
+
+// ParseSites turns user input like "https://www.Example.com/path, bank.eg"
+// into bare domains ("www.example.com", "bank.eg"), deduplicated.
+func ParseSites(text string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, f := range strings.Fields(strings.NewReplacer(",", " ", ";", " ").Replace(text)) {
+		if i := strings.Index(f, "://"); i >= 0 {
+			f = f[i+3:]
+		}
+		f = strings.ToLower(strings.Trim(strings.SplitN(f, "/", 2)[0], "."))
+		if h, _, err := net.SplitHostPort(f); err == nil {
+			f = h
+		}
+		f = strings.TrimPrefix(strings.TrimPrefix(f, "*."), "www.") // www.x.com would miss x.com itself
+		if f != "" && !seen[f] {
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	return out
 }

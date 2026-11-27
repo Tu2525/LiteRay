@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	trayicon "literay/internal/icon"
 	"literay/internal/link"
 	"literay/internal/store"
+	"literay/internal/update"
 	"literay/internal/usage"
 	"literay/internal/winutil"
 )
@@ -36,6 +38,9 @@ type App struct {
 	speed    map[string]string
 	testing  bool
 	subsBusy bool
+	newTag   string // newer GitHub release, "" if none found
+	newPage  string // its release page
+	checking bool
 
 	up, down, lastUp, lastDown uint64
 	// sessUp/sessDown are proxy-only bytes this connection; proxyUp/proxyDown
@@ -898,6 +903,67 @@ func (a *App) setAutostart(on bool) {
 		return
 	}
 	a.setOption(func(c *store.Config) { c.Autostart = on }, false)
+}
+
+// addSites adds the websites typed in the Add website dialog.
+func (a *App) addSites(text string) {
+	sites := a.st.Get().BypassSites
+	n := 0
+	for _, s := range core.ParseSites(text) {
+		if !slices.Contains(sites, s) {
+			sites = append(sites, s)
+			n++
+		}
+	}
+	if n > 0 {
+		a.setOption(func(c *store.Config) { c.BypassSites = sites }, true)
+		a.toast(fmt.Sprintf("Added %d website(s)", n))
+	}
+}
+
+func (a *App) removeSite(i int) {
+	sites := a.st.Get().BypassSites
+	if i < len(sites) {
+		a.setOption(func(c *store.Config) { c.BypassSites = append(sites[:i:i], sites[i+1:]...) }, true)
+	}
+}
+
+// checkUpdate asks GitHub for a newer release; manual checks also report "up to date".
+func (a *App) checkUpdate(manual bool) {
+	a.mu.Lock()
+	if a.checking {
+		a.mu.Unlock()
+		return
+	}
+	a.checking = true
+	a.mu.Unlock()
+	a.changed()
+	tag, page, err := update.Check(version)
+	a.mu.Lock()
+	a.checking = false
+	if err == nil {
+		a.newTag, a.newPage = tag, page
+	}
+	a.mu.Unlock()
+	a.changed()
+	switch {
+	case err != nil:
+		a.appendLog("update check: " + err.Error())
+		if manual {
+			a.toast("Update check failed: " + err.Error())
+		}
+	case tag != "":
+		a.toast("LiteRay " + tag + " is available. Get it from Settings.")
+	case manual:
+		a.toast("LiteRay is up to date")
+	}
+}
+
+// updateInfo is the newer release found (if any) and whether a check is running.
+func (a *App) updateInfo() (tag, page string, checking bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.newTag, a.newPage, a.checking
 }
 
 // setDNS validates and saves DNS servers.

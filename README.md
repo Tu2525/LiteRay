@@ -22,6 +22,7 @@ LiteRay turns a pasted `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2:
 
 - **Six protocols.** VLESS (incl. Reality), VMess, Trojan, Shadowsocks (incl. 2022 ciphers), Hysteria2 and TUIC, over TCP, WebSocket, gRPC, HTTPUpgrade and QUIC transports, with uTLS fingerprints.
 - **Per-app split tunneling.** Pick running apps or browse to an `.exe`, then choose whether they *bypass* the proxy or are the *only* apps that use it. Changes apply in about a second.
+- **Bypass websites.** Add sites (subdomains included) that always skip the proxy, shown with their own icons.
 - **System-wide TUN.** Captures all traffic through wintun, with a choice of `mixed`, `system` or `gvisor` network stacks and separate remote (DoH) / direct DNS.
 - **Subscriptions.** Import and refresh server lists from subscription URLs, optionally on startup.
 - **Latency testing.** Test one server or all of them in parallel.
@@ -77,7 +78,7 @@ Requires **Go 1.27.4+**. The script generates the icon and manifest resources, r
 |---|---|
 | Release build + tests | `.\build.ps1` |
 | UI preview build (no admin, can't connect) | `.\preview.ps1` |
-| Open the preview on a given screen | `$env:LITERAY_SCREEN='settings'` (also `apps`, `log`, `subs`, `usage`, `pick`, `edit`, `rename`) |
+| Open the preview on a given screen | `$env:LITERAY_SCREEN='settings'` (also `apps`, `sites`, `log`, `subs`, `usage`, `pick`, `edit`, `rename`) |
 | Live latency test against a real server | `$env:LITERAY_LIVE='vless://...'; go test -run Live -tags "with_gvisor,with_quic,with_utls,badlinkname,tfogo_checklinkname0" -ldflags=-checklinkname=0 ./internal/core/` |
 | Debug log | run with `--log-file` to also write `literay.log` |
 

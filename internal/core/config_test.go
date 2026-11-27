@@ -104,3 +104,24 @@ func TestDNSServerSpecs(t *testing.T) {
 		}
 	}
 }
+
+func TestBypassSites(t *testing.T) {
+	got := strings.Join(ParseSites("https://www.Example.com/a/b, bank.eg;*.foo.net:8443 bank.eg"), " ")
+	if got != "example.com bank.eg foo.net" {
+		t.Fatalf("ParseSites: %q", got)
+	}
+	srv, _ := link.Parse(sample)
+	c := cfgWithApps(store.ModeProxyOnly)
+	c.BypassSites = []string{"example.com"}
+	m, err := Build(c, srv, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Check(m); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(m)
+	if !strings.Contains(string(b), `{"domain_suffix":["example.com"],"outbound":"direct"}`) {
+		t.Fatalf("no site rule: %s", b)
+	}
+}

@@ -41,6 +41,8 @@ type Config struct {
 	Active  string        `json:"active"`
 	Apps    []App         `json:"apps"`
 	Mode    string        `json:"mode"`
+	// BypassSites are domains (and their subdomains) that always skip the proxy.
+	BypassSites []string `json:"bypass_sites,omitempty"`
 
 	Stack             string `json:"stack"`
 	RemoteDNS         string `json:"remote_dns"`
@@ -119,6 +121,7 @@ func (s *Store) Get() Config {
 	c.Servers = append([]ServerEntry(nil), s.cfg.Servers...)
 	c.Subs = append([]Sub(nil), s.cfg.Subs...)
 	c.Apps = append([]App(nil), s.cfg.Apps...)
+	c.BypassSites = append([]string(nil), s.cfg.BypassSites...)
 	return c
 }
 
