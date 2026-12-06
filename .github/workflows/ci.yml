@@ -38,9 +38,9 @@ jobs:
       - if: steps.aar.outputs.cache-hit != 'true'
         run: android/tools/build-aar.sh
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --no-daemon :app:assembleDebug
+      - run: ./gradlew --no-daemon :app:assembleRelease
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
-          name: literay-android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: literay-android
+          path: android/app/build/outputs/apk/release/*.apk

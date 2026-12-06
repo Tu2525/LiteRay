@@ -45,13 +45,13 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) ->
         try {
             while (true) {
                 val u = Status.upTotal; val d = Status.downTotal
-                if (u < lu || d < ld) { // counters restart with each connection; re-baseline, don't book the drop
-                    lu = u; ld = d
-                } else {
-                    if (selected.isNotEmpty()) usage.add(selected, u - lu, d - ld)
-                    lu = u; ld = d
+                val sel = selected; val mode = appsMode; val picked = apps; val du = u - lu; val dd = d - ld
+                val booked = u >= lu && d >= ld // counters restart with each connection; re-baseline, don't book the drop
+                lu = u; ld = d
+                withContext(Dispatchers.IO) { // file writes and PackageManager lookups would drop animation frames on the main thread
+                    if (booked && sel.isNotEmpty()) usage.add(sel, du, dd)
+                    if (Status.msg == "connected") tally.poll(mode, picked)
                 }
-                if (Status.msg == "connected") tally.poll(appsMode, apps)
                 tick++; delay(1000) // libbox pushes status once a second
             }
         } finally {
