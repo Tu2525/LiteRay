@@ -1,6 +1,7 @@
 package app.literay.spike
 
 import android.app.Notification
+import app.literay.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
@@ -81,7 +82,7 @@ class SpikeVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("vpn", "VPN", NotificationManager.IMPORTANCE_LOW))
-        return Notification.Builder(this, "vpn").setContentTitle("LiteRay spike").setSmallIcon(android.R.drawable.stat_sys_download).build()
+        return Notification.Builder(this, "vpn").setContentTitle("LiteRay spike").setSmallIcon(R.drawable.ic_stat_vpn).build()
     }
 
     // --- PlatformInterface ---
