@@ -303,7 +303,7 @@ private fun AppsSection(apps: List<AppUsage>) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "No per-app data yet",
+                text = "No per-app data source yet",
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -41,12 +41,19 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) ->
     val usage = remember { UsageStore(java.io.File(ctx.filesDir, "usage.json")) }
     LaunchedEffect(Unit) { // repaint live Status counters and book the traffic since the last tick to the selected server
         var lu = 0L; var ld = 0L
-        while (true) {
-            val u = Status.upTotal; val d = Status.downTotal
-            if (u < lu || d < ld) { lu = 0; ld = 0 } // counters restart with each connection
-            if (selected.isNotEmpty()) usage.add(selected, u - lu, d - ld)
-            lu = u; ld = d
-            tick++; delay(500)
+        try {
+            while (true) {
+                val u = Status.upTotal; val d = Status.downTotal
+                if (u < lu || d < ld) { // counters restart with each connection; re-baseline, don't book the drop
+                    lu = u; ld = d
+                } else {
+                    if (selected.isNotEmpty()) usage.add(selected, u - lu, d - ld)
+                    lu = u; ld = d
+                }
+                tick++; delay(500)
+            }
+        } finally {
+            usage.flush()
         }
     }
 
