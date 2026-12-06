@@ -28,7 +28,7 @@ jobs:
         run: |
           SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SM" --licenses >/dev/null || true
-          "$SM" "platforms;android-36" "platforms;android-37" "ndk;29.0.13599879"
+          "$SM" "platforms;android-36" "platforms;android-37.0" "platforms;android-37" "ndk;29.0.13599879"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.13599879" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         id: aar
