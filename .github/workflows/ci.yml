@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  go:
+    name: Go tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test -tags with_gvisor,with_quic,with_utls,badlinkname,tfogo_checklinkname0 -ldflags=-checklinkname=0 ./internal/... ./mobile/...
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: SDK + NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-36" "platforms;android-37" "ndk;29.0.13599879"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.13599879" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        id: aar
+        with:
+          path: android/app/libs/libbox.aar
+          key: libbox-${{ hashFiles('go.mod', 'go.sum', 'mobile/**', 'internal/link/**', 'internal/core/**', 'android/tools/build-aar.sh') }}
+      - if: steps.aar.outputs.cache-hit != 'true'
+        run: android/tools/build-aar.sh
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon :app:assembleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: literay-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk

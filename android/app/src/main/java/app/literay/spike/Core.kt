@@ -10,7 +10,8 @@ object Core {
 
     /** Full sing-box config for one server: Go facade builds it, then Android-only bits are added. Blocking. */
     fun buildConfig(ctx: Context, prefs: Prefs, link: String): String {
-        val settings = JSONObject().put("data_dir", File(ctx.filesDir, "data").path).put("stack", "gvisor")
+        val settings = JSONObject().put("data_dir", File(ctx.filesDir, "data").path).put("stack", prefs.stack)
+            .apply { if (prefs.remoteDns.isNotEmpty()) put("remote_dns", prefs.remoteDns); if (prefs.directDns.isNotEmpty()) put("direct_dns", prefs.directDns) }
             .put("egypt_direct", false) // ponytail: needs a downloaded rule-set, not wired on Android yet
             .put("bypass_sites", JSONArray(prefs.sites))
         val conf = JSONObject(io.nekohasekai.mobile.Mobile.buildConfig(settings.toString(), link))

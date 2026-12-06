@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -20,7 +21,7 @@ private val tabs = listOf("Servers" to Icons.Filled.Dns, "Apps" to Icons.Filled.
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit) {
+fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -34,6 +35,7 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var usageFor by remember { mutableStateOf<String?>(null) }
     var menuFor by remember { mutableStateOf<StoredServer?>(null) }
+    var editFor by remember { mutableStateOf<StoredServer?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { tick++; delay(500) } } // repaint live Status counters
@@ -47,6 +49,7 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit) {
         }
     }
 
+    LaunchedEffect(Unit) { if (prefs.autoConnect && selected.isNotEmpty()) connect() } // ponytail: a second launch while connected just restarts the service
     Scaffold(
         floatingActionButton = {
             AnimatedVisibility(tab == 0 && usageFor == null, enter = scaleIn(motionTween(Motion.MEDIUM)) + fadeIn(motionTween(Motion.MEDIUM)), exit = scaleOut(motionTween(Motion.EXIT)) + fadeOut(motionTween(Motion.EXIT))) {
@@ -69,11 +72,11 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit) {
                         t == 0 && u != null -> UsageScreen(servers.firstOrNull { it.id == u }?.name ?: "", Status.upTotal + Status.downTotal, 0, 0,
                             (1..14).map { DayUsage("Day $it", 0, 0) }, emptyList(), { usageFor = null }, {}) // ponytail: real usage store is next
                         t == 0 -> ServersScreen(servers.map { ServerRow(it.id, it.name.ifBlank { it.address }, 0, null, null) }, selected, Status.upTotal + Status.downTotal,
-                            { selected = it; prefs.selected = it }, ::connect, onDisconnect, {}, { id -> menuFor = servers.firstOrNull { it.id == id } })
+                            { selected = it; prefs.selected = it; usageFor = it }, ::connect, onDisconnect, {}, { id -> menuFor = servers.firstOrNull { it.id == id } })
                         t == 1 -> AppsScreen(apps, appsMode, { p -> apps = if (p in apps) apps - p else apps + p; prefs.apps = apps }, { appsMode = it; prefs.appsMode = it })
                         t == 2 -> SitesScreen(sites, { add -> sites = sites + add; prefs.sites = sites }, { r -> sites = sites - r; prefs.sites = sites })
                         t == 4 -> LogScreen(Core.logFile(ctx))
-                        else -> Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Settings coming soon", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        else -> SettingsScreen(prefs, onTheme)
                     }
                 }
             }
@@ -87,9 +90,21 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit) {
         showAdd = false
         toast(if (new.isEmpty()) "Already added" else "Added ${new.size} server${if (new.size > 1) "s" else ""}")
     }
+    editFor?.let { s ->
+        EditServerDialog(s, { editFor = null }) { upd ->
+            val i = servers.indexOfFirst { it.id == s.id }
+            if (i < 0 || (upd.id != s.id && servers.any { it.id == upd.id })) return@EditServerDialog toast("Already added")
+            servers[i] = upd; store.save(servers.toList())
+            if (selected == s.id) { selected = upd.id; prefs.selected = upd.id }
+            editFor = null
+        }
+    }
     menuFor?.let { s ->
         AlertDialog(onDismissRequest = { menuFor = null }, title = { Text(s.name.ifBlank { s.address }) }, text = { Text("${s.type.uppercase()} · ${s.address}") },
-            confirmButton = { TextButton({ menuFor = null; usageFor = s.id }) { Text("Usage") } },
+            confirmButton = { Row {
+                TextButton({ menuFor = null; editFor = s }) { Text("Edit") }
+                TextButton({ menuFor = null; usageFor = s.id }) { Text("Usage") }
+            } },
             dismissButton = { TextButton({
                 Haptics.reject(haptic); servers.remove(s); store.save(servers.toList())
                 if (selected == s.id) { selected = servers.firstOrNull()?.id ?: ""; prefs.selected = selected }

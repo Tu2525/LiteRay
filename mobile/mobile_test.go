@@ -23,3 +23,18 @@ func TestParseAndBuild(t *testing.T) {
 		t.Fatal("want error for garbage server")
 	}
 }
+
+func TestDecodeEncodeLink(t *testing.T) {
+	const raw = "vless://id@h.com:443?security=tls&type=ws&path=%2Fw&sni=a.com&keep=1#nm"
+	fj, err := DecodeLink(raw)
+	if err != nil || !strings.Contains(fj, `"Network":"ws"`) {
+		t.Fatalf("decode err=%v %s", err, fj)
+	}
+	out, err := EncodeLink(raw, `{"Name":"New","Port":"8443","Insecure":true}`)
+	if err != nil || !strings.Contains(out, "h.com:8443") || !strings.Contains(out, "keep=1") || !strings.HasSuffix(out, "#New") || !strings.Contains(out, "allowInsecure=1") {
+		t.Fatalf("encode err=%v %s", err, out)
+	}
+	if _, err := EncodeLink("junk", "{}"); err == nil {
+		t.Fatal("want error")
+	}
+}

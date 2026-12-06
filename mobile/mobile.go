@@ -61,6 +61,34 @@ func ParseLinks(text string) (string, error) {
 	return string(b), nil
 }
 
+// DecodeLink splits a share link into the editable fields the Windows editor
+// shows and returns them as JSON (keys are the link.Fields names).
+func DecodeLink(raw string) (string, error) {
+	f, err := link.Decode(raw)
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(f)
+	return string(b), err
+}
+
+// EncodeLink rebuilds a share link from fieldsJSON laid over the original
+// link, so query params and vmess keys the form doesn't show survive an edit.
+func EncodeLink(raw, fieldsJSON string) (string, error) {
+	f, err := link.Decode(raw)
+	if err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal([]byte(fieldsJSON), &f); err != nil {
+		return "", fmt.Errorf("bad fields JSON: %w", err)
+	}
+	out := f.Encode()
+	if _, err := link.Parse(out); err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
 // settings is store.Config plus the few fields the mobile side supplies that
 // desktop keeps elsewhere.
 type settings struct {

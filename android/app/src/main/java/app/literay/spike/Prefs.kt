@@ -26,4 +26,27 @@ class Prefs(ctx: Context) {
     var selected: String
         get() = sp.getString("selected", "") ?: ""
         set(v) { sp.edit().putString("selected", v).apply() }
+
+    /** 0 system, 1 light, 2 dark. */
+    var theme: Int
+        get() = sp.getInt("theme", 0)
+        set(v) { sp.edit().putInt("theme", v).apply() }
+
+    /** "gvisor", "system" or "mixed" (same names as the Windows app). */
+    var stack: String
+        get() = sp.getString("stack", "gvisor") ?: "gvisor"
+        set(v) { sp.edit().putString("stack", v).apply() }
+
+    /** Empty means the facade default. */
+    var remoteDns: String
+        get() = sp.getString("remote_dns", "") ?: ""
+        set(v) { sp.edit().putString("remote_dns", v.trim()).apply() }
+
+    var directDns: String
+        get() = sp.getString("direct_dns", "") ?: ""
+        set(v) { sp.edit().putString("direct_dns", v.trim()).apply() }
+
+    var autoConnect: Boolean
+        get() = sp.getBoolean("auto_connect", false)
+        set(v) { sp.edit().putBoolean("auto_connect", v).apply() }
 }
