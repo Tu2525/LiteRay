@@ -72,7 +72,7 @@ Put it in its own folder and run it.
 | **Download** | [`literay-android.apk`](https://github.com/Tu2525/LiteRay/releases/latest/download/literay-android.apk) |
 | **Requires** | Android 7.0+ (arm64 or x86_64) |
 
-Open the APK and allow installs from your browser or file manager, then accept the VPN permission on first connect. The Android app is a work in progress: servers (add by link or subscription, edit with the same form as Windows), per-app split tunneling, bypass websites, usage and log.
+Open the APK and allow installs from your browser or file manager, then accept the VPN permission on first connect. The Android app is a work in progress: servers (add by link, edit with the same form as Windows), per-app split tunneling, bypass websites, a log, and usage: a per-server 14-day chart and 30-day totals, plus a per-app tally for apps routed through the VPN (Android has no per-app byte counts from the VPN itself, so these come from the system's per-app totals).
 
 ### Use
 
