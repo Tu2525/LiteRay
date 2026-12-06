@@ -37,6 +37,8 @@ class UsageStore(private val file: File) {
 
     @Synchronized fun total(id: String): Long = allTime(id)
 
+    @Synchronized fun ids(): List<String> = o.keys().asSequence().toList()
+
     private fun allTime(id: String): Long {
         val s = o.optJSONObject(id) ?: return 0L
         var sum = 0L
