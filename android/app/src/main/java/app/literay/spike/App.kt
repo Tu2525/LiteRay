@@ -38,7 +38,17 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) ->
     var editFor by remember { mutableStateOf<StoredServer?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { tick++; delay(500) } } // repaint live Status counters
+    val usage = remember { UsageStore(java.io.File(ctx.filesDir, "usage.json")) }
+    LaunchedEffect(Unit) { // repaint live Status counters and book the traffic since the last tick to the selected server
+        var lu = 0L; var ld = 0L
+        while (true) {
+            val u = Status.upTotal; val d = Status.downTotal
+            if (u < lu || d < ld) { lu = 0; ld = 0 } // counters restart with each connection
+            if (selected.isNotEmpty()) usage.add(selected, u - lu, d - ld)
+            lu = u; ld = d
+            tick++; delay(500)
+        }
+    }
 
     fun toast(m: String) = Toast.makeText(ctx, m, Toast.LENGTH_LONG).show()
     fun connect() {
@@ -69,9 +79,10 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) ->
                 transitionSpec = { fadeIn(motionTween(Motion.MEDIUM)) + slideInVertically(motionTween(Motion.MEDIUM)) { it / 24 } togetherWith fadeOut(motionTween(Motion.EXIT)) }) { (t, u) ->
                 key(tick.takeIf { t == 0 && u == null }) {
                     when {
-                        t == 0 && u != null -> UsageScreen(servers.firstOrNull { it.id == u }?.name ?: "", Status.upTotal + Status.downTotal, 0, 0,
-                            (1..14).map { DayUsage("Day $it", 0, 0) }, emptyList(), { usageFor = null }, {}) // ponytail: real usage store is next
-                        t == 0 -> ServersScreen(servers.map { ServerRow(it.id, it.name.ifBlank { it.address }, 0, null, null) }, selected, Status.upTotal + Status.downTotal,
+                        t == 0 && u != null -> UsageScreen(servers.firstOrNull { it.id == u }?.name ?: "", usage.day(u, 0).let { it.first + it.second }, usage.total(u, 30), usage.total(u),
+                            (13L downTo 0L).map { n -> usage.day(u, n).let { DayUsage(java.time.LocalDate.now().minusDays(n).let { d -> "${d.monthValue}/${d.dayOfMonth}" }, it.first, it.second) } },
+                            emptyList(), { usageFor = null }, { usage.reset(u) }) // ponytail: per-app usage needs a UID byte counter, not available from libbox
+                        t == 0 -> ServersScreen(servers.map { ServerRow(it.id, it.name.ifBlank { it.address }, 0, null, null) }, selected, selected.let { usage.day(it, 0).let { p -> p.first + p.second } },
                             { selected = it; prefs.selected = it; usageFor = it }, ::connect, onDisconnect, {}, { id -> menuFor = servers.firstOrNull { it.id == id } })
                         t == 1 -> AppsScreen(apps, appsMode, { p -> apps = if (p in apps) apps - p else apps + p; prefs.apps = apps }, { appsMode = it; prefs.appsMode = it })
                         t == 2 -> SitesScreen(sites, { add -> sites = sites + add; prefs.sites = sites }, { r -> sites = sites - r; prefs.sites = sites })
