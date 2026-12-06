@@ -118,9 +118,12 @@ class SpikeVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
     override fun startDefaultInterfaceMonitor(l: InterfaceUpdateListener) {
         val cm = getSystemService(ConnectivityManager::class.java)
+        var last: String? = null
         fun push() {
             val n = underlying(cm)
             val name = n?.let { cm.getLinkProperties(it)?.interfaceName }
+            if (name == last && last != null) return // onCapabilitiesChanged fires on every signal-strength change; don't make the core re-check routes for nothing
+            last = name
             if (name == null) l.updateDefaultInterface("", -1, false, false)
             else l.updateDefaultInterface(name, JNetIf.getByName(name)?.index ?: 0, false, false)
         }

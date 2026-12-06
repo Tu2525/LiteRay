@@ -20,6 +20,7 @@ class AppTally(private val ctx: Context, private val store: UsageStore) {
             targets = launchers.filter { (it in apps) == (mode == "proxy_only") }
                 .mapNotNull { pkg -> runCatching { pm.getApplicationInfo(pkg, 0).uid to pkg }.getOrNull() }
                 .distinctBy { it.first }
+                .filter { TrafficStats.getUidRxBytes(it.first) >= 0 } // Android 7+ reports other UIDs as UNSUPPORTED: drop them once, not every poll
         }
         for ((uid, pkg) in targets) {
             val rx = TrafficStats.getUidRxBytes(uid); val tx = TrafficStats.getUidTxBytes(uid)

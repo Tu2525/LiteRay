@@ -89,9 +89,10 @@ fun LogScreen(file: File) {
     val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(file) {
+        var seen = -1L
         while (true) {
-            val fresh = withContext(Dispatchers.IO) { readTail(file) }
-            if (fresh != lines) lines = fresh
+            val len = withContext(Dispatchers.IO) { file.length() }
+            if (len != seen) { seen = len; lines = withContext(Dispatchers.IO) { readTail(file) } } // re-read only when the file changed
             delay(1000)
         }
     }

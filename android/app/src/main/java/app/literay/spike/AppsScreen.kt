@@ -286,14 +286,16 @@ private fun AppRow(
     }
 }
 
+private val iconCache = android.util.LruCache<String, ImageBitmap>(64) // ~2.3 MB at 96x96 ARGB
+
 @Composable
 private fun AppIcon(pkg: String) {
     val context = LocalContext.current
-    val icon by produceState<ImageBitmap?>(initialValue = null, pkg) {
-        value = withContext(Dispatchers.IO) {
+    val icon by produceState(initialValue = iconCache.get(pkg), pkg) {
+        if (value == null) value = withContext(Dispatchers.IO) {
             try {
                 val pm: PackageManager = context.packageManager
-                pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
+                pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap().also { iconCache.put(pkg, it) }
             } catch (t: Throwable) {
                 null
             }

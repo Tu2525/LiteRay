@@ -52,7 +52,7 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) ->
                     lu = u; ld = d
                 }
                 if (Status.msg == "connected") tally.poll(appsMode, apps)
-            tick++; delay(500)
+                tick++; delay(1000) // libbox pushes status once a second
             }
         } finally {
             usage.flush()
@@ -86,18 +86,17 @@ fun App(onConnect: (String) -> Unit, onDisconnect: () -> Unit, onTheme: (Int) ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             AnimatedContent(targetState = tab to usageFor, label = "page",
                 transitionSpec = { fadeIn(motionTween(Motion.MEDIUM)) + slideInVertically(motionTween(Motion.MEDIUM)) { it / 24 } togetherWith fadeOut(motionTween(Motion.EXIT)) }) { (t, u) ->
-                key(tick.takeIf { t == 0 && u == null }) {
-                    when {
-                        t == 0 && u != null -> UsageScreen(servers.firstOrNull { it.id == u }?.name ?: "", usage.day(u, 0).let { it.first + it.second }, usage.total(u, 30), usage.total(u),
-                            (13L downTo 0L).map { n -> usage.day(u, n).let { DayUsage(java.time.LocalDate.now().minusDays(n).let { d -> "${d.monthValue}/${d.dayOfMonth}" }, it.first, it.second) } },
-                            appRows(ctx, usage), { usageFor = null }, { usage.reset(u) }) // per-app totals are global, not per server
-                        t == 0 -> ServersScreen(servers.map { ServerRow(it.id, it.name.ifBlank { it.address }, 0, null, null) }, selected, selected.let { usage.day(it, 0).let { p -> p.first + p.second } },
-                            { selected = it; prefs.selected = it; usageFor = it }, ::connect, onDisconnect, {}, { id -> menuFor = servers.firstOrNull { it.id == id } })
-                        t == 1 -> AppsScreen(apps, appsMode, { p -> apps = if (p in apps) apps - p else apps + p; prefs.apps = apps }, { appsMode = it; prefs.appsMode = it })
-                        t == 2 -> SitesScreen(sites, { add -> sites = sites + add; prefs.sites = sites }, { r -> sites = sites - r; prefs.sites = sites })
-                        t == 4 -> LogScreen(Core.logFile(ctx))
-                        else -> SettingsScreen(prefs, onTheme)
-                    }
+                // Only the live screens read tick, so the others don't recompose every second.
+                when {
+                    t == 0 && u != null -> { tick; UsageScreen(servers.firstOrNull { it.id == u }?.name ?: "", usage.day(u, 0).let { it.first + it.second }, usage.total(u, 30), usage.total(u),
+                        (13L downTo 0L).map { n -> usage.day(u, n).let { DayUsage(java.time.LocalDate.now().minusDays(n).let { d -> "${d.monthValue}/${d.dayOfMonth}" }, it.first, it.second) } },
+                        remember { appRows(ctx, usage) }, { usageFor = null }, { usage.reset(u) }) } // per-app totals are global, not per server; PackageManager lookups once per visit
+                    t == 0 -> { tick; ServersScreen(servers.map { ServerRow(it.id, it.name.ifBlank { it.address }, 0, null, null) }, selected, selected.let { usage.day(it, 0).let { p -> p.first + p.second } },
+                        { selected = it; prefs.selected = it; usageFor = it }, ::connect, onDisconnect, {}, { id -> menuFor = servers.firstOrNull { it.id == id } }) }
+                    t == 1 -> AppsScreen(apps, appsMode, { p -> apps = if (p in apps) apps - p else apps + p; prefs.apps = apps }, { appsMode = it; prefs.appsMode = it })
+                    t == 2 -> SitesScreen(sites, { add -> sites = sites + add; prefs.sites = sites }, { r -> sites = sites - r; prefs.sites = sites })
+                    t == 4 -> LogScreen(Core.logFile(ctx))
+                    else -> SettingsScreen(prefs, onTheme)
                 }
             }
         }

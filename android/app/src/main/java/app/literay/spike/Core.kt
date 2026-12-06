@@ -22,6 +22,6 @@ object Core {
                 ?.put(if (prefs.appsMode == "proxy_only") "include_package" else "exclude_package", JSONArray(apps.toList()))
         }
         logFile(ctx).delete()
-        return conf.put("log", JSONObject().put("level", "info").put("output", logFile(ctx).path).put("timestamp", true)).toString()
+        return conf.put("log", JSONObject().put("level", "warn").put("output", logFile(ctx).path).put("timestamp", true)).toString()
     }
 }
